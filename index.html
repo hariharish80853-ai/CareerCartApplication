@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CareerCart – Jobs & Shop</title>
+<style>
+:root{--bg:#f3f6f4;--card:#fff;--ink:#14231c;--mute:#5b6b63;--line:#d9e2dd;--accent:#0f6b4f;--accent2:#e0a526;--onacc:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1714;--card:#17221d;--ink:#e8f0ec;--mute:#9db0a6;--line:#27382f;--accent:#3fbf8f;--onacc:#06140e}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Georgia,'Times New Roman',serif}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 20px;background:var(--card);border-bottom:1px solid var(--line)}
+h1{margin:0;font-size:1.5rem;letter-spacing:-.02em}h1 span{color:var(--accent)}h2{margin:.2em 0 .6em;font-size:1.25rem}
+nav{display:flex;gap:6px}button,input,select{font:inherit}
+nav button{background:none;border:1px solid transparent;padding:6px 14px;border-radius:20px;color:var(--ink);cursor:pointer}
+nav button.on{background:var(--accent);color:var(--onacc)}
+main{max-width:1000px;margin:0 auto;padding:20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+.grid .card{margin:0}
+.btn{background:var(--accent);color:var(--onacc);border:0;border-radius:6px;padding:7px 14px;cursor:pointer}
+.btn.alt{background:none;color:var(--accent);border:1px solid var(--accent)}
+input,select{padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:100%;margin:0 0 8px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.mute{color:var(--mute);font-size:.9rem}
+.tag{display:inline-block;padding:1px 9px;border-radius:12px;background:var(--line);font-size:.8rem}
+.two{display:grid;grid-template-columns:2fr 1fr;gap:18px}@media(max-width:760px){.two{grid-template-columns:1fr}}
+.emoji{font-size:2.4rem}.price{font-weight:bold;color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
+</style></head><body>
+<header><h1>Career<span>Cart</span></h1><nav id="nav"></nav><div id="who" class="row"></div></header>
+<main id="app"></main>
+<script>
+const $=s=>document.querySelector(s);
+const e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const st={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const SEEDJOBS=[
+{id:1,title:'Java Backend Developer',company:'Zoho',loc:'Chennai',sal:'6 LPA',skills:'Java, Spring Boot, MySQL',by:'seed'},
+{id:2,title:'Full Stack Developer',company:'Freshworks',loc:'Chennai',sal:'8 LPA',skills:'Java, React, REST',by:'seed'},
+{id:3,title:'Junior Software Engineer',company:'TCS',loc:'Coimbatore',sal:'4 LPA',skills:'Java, SQL',by:'seed'},
+{id:4,title:'React Developer',company:'Kissflow',loc:'Remote',sal:'7 LPA',skills:'React, JavaScript',by:'seed'}];
+const PRODUCTS=[
+{id:1,name:'Java Book',price:499,icon:'📘',cat:'Books'},{id:2,name:'Mechanical Keyboard',price:2499,icon:'⌨️',cat:'Gadgets'},
+{id:3,name:'Laptop Stand',price:899,icon:'💻',cat:'Gadgets'},{id:4,name:'Wireless Mouse',price:699,icon:'🖱️',cat:'Gadgets'},
+{id:5,name:'Notebook Pack',price:199,icon:'📓',cat:'Books'},{id:6,name:'Headphones',price:1599,icon:'🎧',cat:'Gadgets'}];
+let S={tab:'jobs',q:'',user:st.get('user',null),jobs:st.get('jobs',SEEDJOBS),apps:st.get('apps',[]),cart:st.get('cart',[]),orders:st.get('orders',[]),msg:''};
+const save=()=>{['user','jobs','apps','cart','orders'].forEach(k=>st.set(k,S[k]))};
+const ROLES={candidate:'Candidate',recruiter:'Recruiter',customer:'Customer'};
+
+function render(focusQ){
+ $('#nav').innerHTML=['jobs','shop'].map(t=>`<button class="${S.tab===t?'on':''}" data-act="tab" data-v="${t}">${t==='jobs'?'Job Portal':'Shop'}</button>`).join('');
+ $('#who').innerHTML=S.user?`<span class="mute">${e(S.user.name)} (${ROLES[S.user.role]})</span><button class="btn alt" data-act="logout">Logout</button>`:'';
+ $('#app').innerHTML=!S.user?loginView():(S.tab==='jobs'?jobsView():shopView());
+ if(focusQ){const q=$('#q');if(q){q.focus();q.setSelectionRange(q.value.length,q.value.length)}}
+}
+function loginView(){return `<div class="card" style="max-width:380px;margin:40px auto"><h2>Sign in</h2>
+<p class="mute">Demo login. Data stays in this browser.</p>
+<input id="name" placeholder="Your name" aria-label="Your name">
+<select id="role" aria-label="Role"><option value="candidate">Candidate</option><option value="recruiter">Recruiter</option><option value="customer">Customer</option></select>
+<button class="btn" data-act="login">Continue</button></div>`}
+
+function jobsView(){
+ const q=S.q.toLowerCase(),u=S.user;
+ const list=S.jobs.filter(j=>(j.title+j.company+j.loc+j.skills).toLowerCase().includes(q));
+ const mine=S.apps.filter(a=>a.who===u.name);
+ return `<div class="two"><section><h2>Open jobs</h2>
+ <input id="q" value="${e(S.q)}" placeholder="Search by title, skill or location" aria-label="Search jobs">
+ ${list.map(j=>{const applied=S.apps.some(a=>a.jobId===j.id&&a.who===u.name);
+  const mineJob=u.role==='recruiter'&&j.by===u.name;
+  const aps=S.apps.filter(a=>a.jobId===j.id);
+  return `<div class="card"><b>${e(j.title)}</b><div class="mute">${e(j.company)} · ${e(j.loc)} · ${e(j.sal)}</div>
+  <div class="mute">Skills: ${e(j.skills)}</div><div class="row" style="margin-top:8px">
+  ${u.role==='candidate'?(applied?'<span class="tag">Applied</span>':`<button class="btn" data-act="apply" data-v="${j.id}">Apply</button>`):''}
+  ${mineJob?`<button class="btn alt" data-act="deljob" data-v="${j.id}">Delete</button>`:''}</div>
+  ${mineJob?aps.map(a=>`<div class="row" style="margin-top:8px"><span>${e(a.who)}</span><span class="tag">${a.status}</span>
+   <button class="btn alt" data-act="status" data-v="${a.id}|Shortlisted">Shortlist</button>
+   <button class="btn alt" data-act="status" data-v="${a.id}|Rejected">Reject</button></div>`).join('')||'<div class="mute" style="margin-top:8px">No applicants yet.</div>':''}</div>`}).join('')||'<p class="mute">No jobs match your search.</p>'}
+ </section><aside>
+ ${u.role==='recruiter'?`<div class="card"><h2>Post a job</h2><input id="jt" placeholder="Job title"><input id="jc" placeholder="Company"><input id="jl" placeholder="Location"><input id="js" placeholder="Salary (e.g. 6 LPA)"><input id="jk" placeholder="Skills, comma separated"><button class="btn" data-act="postjob">Post job</button></div>`:''}
+ ${u.role==='candidate'?`<div class="card"><h2>My applications</h2>${mine.map(a=>`<div class="row"><span>${e(S.jobs.find(j=>j.id===a.jobId)?.title||'Removed job')}</span><span class="tag">${a.status}</span></div>`).join('')||'<p class="mute">Apply to a job to track it here.</p>'}</div>`:''}
+ ${u.role==='customer'?'<div class="card mute">Switch to Candidate or Recruiter to use the job portal.</div>':''}
+ </aside></div>`}
+
+function shopView(){
+ const q=S.q.toLowerCase(),u=S.user;
+ const list=PRODUCTS.filter(p=>(p.name+p.cat).toLowerCase().includes(q));
+ const items=S.cart.map(c=>({...PRODUCTS.find(p=>p.id===c.id),qty:c.qty}));
+ const total=items.reduce((s,i)=>s+i.price*i.qty,0);
+ const mine=S.orders.filter(o=>o.who===u.name);
+ return `<div class="two"><section><h2>Products</h2>
+ <input id="q" value="${e(S.q)}" placeholder="Search products" aria-label="Search products">
+ <div class="grid">${list.map(p=>`<div class="card"><div class="emoji">${p.icon}</div><b>${e(p.name)}</b>
+  <div class="mute">${p.cat}</div><div class="row" style="justify-content:space-between;margin-top:6px"><span class="price">₹${p.price}</span>
+  <button class="btn" data-act="add" data-v="${p.id}">Add to cart</button></div></div>`).join('')||'<p class="mute">No products found.</p>'}</div></section>
+ <aside><div class="card"><h2>Cart</h2>${items.map(i=>`<div class="row" style="justify-content:space-between"><span>${i.icon} ${e(i.name)} × ${i.qty}</span>
+  <button class="btn alt" data-act="rm" data-v="${i.id}">Remove</button></div>`).join('')||'<p class="mute">Your cart is empty.</p>'}
+  ${items.length?`<p class="price">Total ₹${total}</p><button class="btn" data-act="checkout">Place order</button>`:''}${S.msg?`<p class="mute" role="status">${e(S.msg)}</p>`:''}</div>
+ <div class="card"><h2>My orders</h2>${mine.map(o=>`<div class="mute">#${o.id} · ₹${o.total} · ${o.date}</div>`).join('')||'<p class="mute">No orders yet.</p>'}</div></aside></div>`}
+
+document.addEventListener('click',ev=>{
+ const b=ev.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,v=b.dataset.v;S.msg='';
+ if(a==='tab'){S.tab=v;S.q=''}
+ else if(a==='login'){const n=$('#name').value.trim();if(!n){alert('Enter your name');return}S.user={name:n,role:$('#role').value};S.tab=S.user.role==='customer'?'shop':'jobs'}
+ else if(a==='logout'){S.user=null}
+ else if(a==='apply'){S.apps.push({id:Date.now(),jobId:+v,who:S.user.name,status:'Applied'})}
+ else if(a==='status'){const[i,s]=v.split('|');const x=S.apps.find(p=>p.id==i);if(x)x.status=s}
+ else if(a==='deljob'){S.jobs=S.jobs.filter(j=>j.id!=v);S.apps=S.apps.filter(p=>p.jobId!=v)}
+ else if(a==='postjob'){const g=id=>$(id).value.trim();if(!g('#jt')||!g('#jc')){alert('Title and company are required');return}
+  S.jobs.unshift({id:Date.now(),title:g('#jt'),company:g('#jc'),loc:g('#jl')||'Remote',sal:g('#js')||'Not disclosed',skills:g('#jk')||'-',by:S.user.name})}
+ else if(a==='add'){const c=S.cart.find(x=>x.id==v);c?c.qty++:S.cart.push({id:+v,qty:1})}
+ else if(a==='rm'){S.cart=S.cart.filter(x=>x.id!=v)}
+ else if(a==='checkout'){const t=S.cart.reduce((s,c)=>s+PRODUCTS.find(p=>p.id===c.id).price*c.qty,0);
+  S.orders.unshift({id:Date.now()%100000,who:S.user.name,total:t,date:new Date().toLocaleDateString()});S.cart=[];S.msg='Order placed.'}
+ save();render();
+});
+document.addEventListener('input',ev=>{if(ev.target.id==='q'){S.q=ev.target.value;render(true)}});
+render();
+</script></body></html>
